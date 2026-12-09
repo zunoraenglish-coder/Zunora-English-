@@ -10,6 +10,11 @@ permissions:
 concurrency:
   group: pages
   cancel-in-progress: true
+# The only value that ever changes: the zunora-test commit to publish.
+# Pinned 2026-12-10 to the commit that adds app-local.html (loads its part files
+# from the same folder instead of raw.githubusercontent.com).
+env:
+  SRC_SHA: "52936b93c455713b08a46db70ec73fa5b0b6c20b"
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -17,12 +22,106 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v6
-      - name: Extract website
+      - name: Get the pinned build
         run: |
-          unzip -q zunora-english-source.zip 'web/*' -d unpacked
-          mv unpacked/web _site
+          if [ "${#SRC_SHA}" != "40" ]; then echo "SRC_SHA is not a 40-character commit SHA"; exit 1; fi
+          curl -fsSL -o build.tar.gz "https://codeload.github.com/zunoraenglish-coder/zunora-test/tar.gz/$SRC_SHA"
+          mkdir -p src
+          tar -xzf build.tar.gz -C src --strip-components=1
+      - name: Build the site
+        run: |
+          mkdir -p _site/clips
+          cp src/app-local.html _site/index.html
+          cp src/zunora-auth.js _site/
+          cp src/zunora-part-1-1.txt src/zunora-part-2-1.txt src/zunora-part-3-1.txt src/zunora-part-4.txt _site/
+          cp src/zunora-part-5-1.txt src/zunora-part-6-1.txt src/zunora-part-7-1.txt _site/
+          cp src/zunora-extra-1-1.txt src/zunora-extra-2-1.txt src/zunora-extra-3.txt _site/
+          cp src/clips/*.jpg _site/clips/
+          cp src/clips/VID-20261208-WA0008.mp4 src/clips/VID-20261208-WA0010.mp4 src/clips/VID-20261208-WA0011.mp4 src/clips/VID-20261208-WA0012.mp4 _site/clips/
+          cp src/clips/VID-20261208-WA0013.mp4 src/clips/VID-20261208-WA0014.mp4 src/clips/VID-20261208-WA0015.mp4 src/clips/VID-20261208-WA0016.mp4 _site/clips/
+          cp src/VID-20261208-WA0017.mp4 src/VID-20261208-WA0018.mp4 src/VID-20261208-WA0019.mp4 src/VID-20261208-WA0020.mp4 _site/
+          cp src/VID-20261208-WA0021.mp4 src/VID-20261208-WA0022.mp4 src/VID-20261208-WA0023.mp4 src/VID-20261208-WA0024.mp4 _site/
+          cp src/VID-20261208-WA0025.mp4 src/VID-20261208-WA0026.mp4 src/VID-20261208-WA0027.mp4 src/VID-20261208-WA0028.mp4 src/VID-20261208-WA0029.mp4 _site/
           touch _site/.nojekyll
+      - name: Verify the build against the manifest
+        run: |
+          set -e
+          cd _site
+          fail=0
+          while read -r hash size path; do
+            if [ ! -f "$path" ]; then echo "MISSING $path"; fail=1; continue; fi
+            sz=$(wc -c < "$path" | tr -d " ")
+            h=$(md5sum "$path" | cut -d " " -f1)
+            if [ "$sz" != "$size" ] || [ "$h" != "$hash" ]; then
+              echo "MISMATCH $path expected $size $hash got $sz $h"
+              fail=1
+            fi
+          done <<'MANIFEST'
+          d41d8cd98f00b204e9800998ecf8427e 0 .nojekyll
+          3ab7a79c2a10a1c964a1808415517a56 3950181 VID-20261208-WA0017.mp4
+          edb998a97f2298791aaeedeb277f17d5 3945031 VID-20261208-WA0018.mp4
+          77797adc7ba739de359a4eaa8e265074 3936059 VID-20261208-WA0019.mp4
+          0a60fc688c3b49b12a3a0b663a92b359 3933325 VID-20261208-WA0020.mp4
+          3ba52ef215da74b30e6f25813e4eebe8 3948202 VID-20261208-WA0021.mp4
+          68c68f49779716408d994947a33099a3 3934975 VID-20261208-WA0022.mp4
+          831cf88e487d70a49067cba3960c322e 3938055 VID-20261208-WA0023.mp4
+          8054abc1522401efe5660700b9f30f37 3945040 VID-20261208-WA0024.mp4
+          616c109ab9ac572a7a5678337ee6180e 3947135 VID-20261208-WA0025.mp4
+          91a9aab0210f608736c103d0992e3746 3938204 VID-20261208-WA0026.mp4
+          6e00462e0f32039d102548881188e09c 3943748 VID-20261208-WA0027.mp4
+          ef948aefd3c3efcec24462105feca3af 3950400 VID-20261208-WA0028.mp4ff79e4e4ed247908eb25a0b0a70e9f6d 3935387 VID-20261208-WA0029.mp4
+          29906d1f47e5f364c73ba18580393a81 23527 clips/IMG-20261207-WA0000.jpg
+          6948600720dac7995aaffa9c2b3db4b8 26715 clips/IMG-20261207-WA0002.jpg
+          34cee8817fa718d36f19be12a507abac 28829 clips/IMG-20261207-WA0003.jpg
+          6bbf6d392cd628e38431a095e7f5f354 56681 clips/IMG-20261207-WA0004.jpg
+          a00063bce2f5c0b6471ecb75e0a0468d 49840 clips/IMG-20261207-WA0008.jpg
+          d9a9893d429c3787b1386140efc06725 23373 clips/IMG-20261207-WA0009.jpg
+          8ea7af5a216fff645052fad79c0c6992 3943898 clips/VID-20261208-WA0008.mp4
+          b00f939db17e35d421c65713ae93839a 3957924 clips/VID-20261208-WA0010.mp4
+          a44f2cbb8f02918d35255967787188be 3869396 clips/VID-20261208-WA0011.mp4
+          33aa0c4126ed15f3487eb3f7109f5d7a 3950710 clips/VID-20261208-WA0012.mp4
+          c0bfd7f1ea2c3df3afa55256a49dddfb 3935373 clips/VID-20261208-WA0013.mp4
+          139920389ffc34d7c120b139d982ae6a 3944532 clips/VID-20261208-WA0014.mp4
+          5f4dac203e4f6abfa75e90962a4832ba 3948955 clips/VID-20261208-WA0015.mp4
+          743f04f5867216dc8ed114a1d7a48312 3953201 clips/VID-20261208-WA0016.mp4
+          037b1e1aa03dd52b63ff2b28a1dc9bf8 45887 clips/cl-excuse.jpg
+          d90905983797d7442995797f713ab05f 46879 clips/cl-product.jpg
+          60e52cdfc6b541e3703ada94f325ce9a 44303 clips/cl-victor.jpg
+          64ee951359be6ba9b887f39a002aaf46 45824 clips/ed-hello.jpg
+          e872ff3662fabac59827409b4e5ee3e5 44195 clips/ed-nogo.jpg
+          5dbfac05082d03123ef26cf951c72fea 45513 clips/ed-pulp.jpg
+          88f522ae5046c4713876c41392a632f9 46928 clips/ed-why.jpg
+          5056502fc4c0223b026b8cb1786bb994 44760 clips/ed.jpg
+          26d349e74aede7cc8d63ef475544648e 45504 clips/sf-fungis.jpg
+          05dc850c92d4a3cc8adcbcbd75b529bf 44793 clips/sf-snail.jpg
+          7dc91f80ed0945da84bfa80c960f5ba0 50345 clips/sintel-failed.jpg
+          4c8693c7b82691c89ffcda9bdbd68a58 46070 clips/sintel-scales.jpg
+          8cebc0fee8d1cb62e220b73b73d16ef3 49619 clips/sintel.jpg
+          46e56fbddb95811589710f116900ddbd 45758 clips/tos-rockstar.jpg
+          257f5c01c7840664002415612f87acf8 43161 clips/tos.jpg
+          03d967d004f043125a9d61b09f185450 756257 index.html
+          2d351da48fdeacce3321a99ae3572ebf 462 zunora-auth.js
+          4deafe99f2da9dee9f44e8e0557e26fd 2040043 zunora-extra-1-1.txt
+          295995938b4e1232e13e87d56d369d41 31981 zunora-extra-2-1.txt
+          4aceafeda6a36641c27ee6a9be24c697 19969 zunora-extra-3.txt
+          2ac1c46d2909881489e0992b0c80e998 459961 zunora-part-1-1.txt
+          4966b246c5cf29dc54e5c5b12aeeb7e8 459938 zunora-part-2-1.txt
+          f64ac189499f5c6bcbccf2540e6e04ff 460046 zunora-part-3-1.txt
+          a09b4f6a3fc5053df1bab2d47428d597 460027 zunora-part-4.txt
+          69604d0563ec9492f5383a6769937ea6 459480 zunora-part-5-1.txt
+          ede9fd9017c25f93c93e8113b27f62c1 1334104 zunora-part-6-1.txt
+          081b46805e4b508ac21e57b3a1908533 1086713 zunora-part-7-1.txt
+          MANIFEST
+          count=$(find . -type f | wc -l | tr -d " ")
+          [ "$count" = "55" ] || { echo "FILE COUNT $count, expected 55"; fail=1; }
+          grep -o "zunora-[a-z0-9-]*\.txt" index.html | sort -u > /tmp/refs.txt
+          while read -r f; do [ -f "$f" ] || { echo "MISSING $f referenced by index.html"; fail=1; }; done < /tmp/refs.txt
+          grep -o "clips/[A-Za-z0-9._-]*" index.html | sort -u > /tmp/crefs.txt
+          while read -r c; do [ -f "$c" ] || [ -d "$c" ] || { echo "MISSING $c referenced by index.html"; fail=1; }; done < /tmp/crefs.txt
+          grep -o "\"\(video\|poster\)\": *\"[^\"]*\"" index.html | sed "s/.*: *\"//; s/\"$//" | sort > /tmp/media.txt[ "$(wc -l < /tmp/media.txt | tr -d " ")" = "42" ] || { echo "MEDIA REFS $(wc -l < /tmp/media.txt), expected 42"; fail=1; }
+          while read -r m; do [ -f "$m" ] || { echo "MISSING $m referenced by index.html"; fail=1; }; done < /tmp/media.txt
+          if [ "$fail" != "0" ]; then echo "VERIFY FAILED - nothing was deployed, the live site is unchanged"; exit 1; fi
+          echo "VERIFY OK - $count files match the manifest"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
