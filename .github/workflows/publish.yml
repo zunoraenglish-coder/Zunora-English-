@@ -81,15 +81,7 @@ jobs:
             e.waitUntil(caches.open(CACHE).then(function (c) {
               return Promise.all(SHELL.map(function (u) { return c.add(u).catch(function () {}); }));
             }));
-          });
-
-          self.addEventListener('activate', function (e) {
-            e.waitUntil(caches.keys().then(function (keys) {
-              return Promise.all(keys.filter(function (k) { return k !== CACHE; })
-                .map(function (k) { return caches.delete(k); }));
-            }).then(function () { return self.clients.claim(); }));
-          });
-          self.addEventListener('fetch', function (e) {
+          });self.addEventListener('fetch', function (e) {
             var req = e.request;
             if (req.method !== 'GET') return;
             var url = new URL(req.url);
@@ -174,8 +166,7 @@ jobs:
                  '<script>if(\'serviceWorker\' in navigator){window.addEventListener(\'load\',function(){'
                  'navigator.serviceWorker.register(\'./sw.js\').catch(function(){});});}</script>\n')
           if s.count('</head>') != 1:
-              raise SystemExit('expected exactly one </head>')
-              open(p, 'w', encoding='utf-8').write(s.replace('</head>', add + '</head>', 1))
+              raise SystemExit('expected exactly one </head>')open(p, 'w', encoding='utf-8').write(s.replace('</head>', add + '</head>', 1))
           print('index.html now', len(open(p, 'rb').read()), 'bytes')
           PY
       - name: Verify the install files
@@ -203,3 +194,10 @@ jobs:
           path: _site
       - uses: actions/deploy-pages@v4
         id: deployment
+
+          self.addEventListener('activate', function (e) {
+            e.waitUntil(caches.keys().then(function (keys) {
+              return Promise.all(keys.filter(function (k) { return k !== CACHE; })
+                .map(function (k) { return caches.delete(k); }));
+            }).then(function () { return self.clients.claim(); }));
+          });
