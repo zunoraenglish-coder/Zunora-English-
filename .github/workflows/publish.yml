@@ -11,7 +11,7 @@ concurrency:
   group: pages
   cancel-in-progress: true
 env:
-  SRC_SHA: "52936b93c455713b08a46db70ec73fa5b0b6c20b"
+  SRC_SHA: "b8a42feb43b93d60ea8802a5f28e44c61f575609"
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -24,31 +24,27 @@ jobs:
           curl -sSL "https://github.com/zunoraenglish-coder/zunora-test/archive/$SRC_SHA.tar.gz" -o src.tar.gz
           mkdir src && tar -xzf src.tar.gz -C src --strip-components=1
           mkdir _site && cd _site
-          cp ../src/app-local.html index.html
+          cp ../src/zunora-app-4.10.html index.html
           cp ../src/zunora-auth.js .
-          for f in $(grep -o "zunora-[a-z0-9-]*\.txt" index.html | sort -u); do cp "../src/$f" .; done
-          for c in $(grep -o "clips/[A-Za-z0-9._-]*" index.html | sort -u); do
-            [ -f "../src/$c" ] || continue
-            mkdir -p "$(dirname "$c")"
-            cp "../src/$c" "$c"
-          done
-          for v in $(grep -o "VID-[A-Za-z0-9._-]*\.mp4" index.html | sort -u); do
-            [ -f "../src/$v" ] || continue
-            cp "../src/$v" .
-          done
+          grep -o '"video": "[^"]*"' index.html | sed -e 's/^"video": "//' -e 's/"$//' | sort -u > /tmp/vids.txt
+          while read -r v; do
+            [ -n "$v" ] || continue
+            mkdir -p "$(dirname "$v")"
+            cp "../src/$v" "$v"
+          done < /tmp/vids.txt
           touch .nojekyll
       - name: Verify the build
         working-directory: _site
         run: |
           fail=0
           count=$(find . -type f | wc -l | tr -d " ")
-          [ "$count" = "55" ] || { echo "FILE COUNT $count, expected 55"; fail=1; }
+          [ "$count" = "24" ] || { echo "FILE COUNT $count, expected 24"; fail=1; }
           md5=$(md5sum index.html | cut -d" " -f1)
-          [ "$md5" = "03d967d004f043125a9d61b09f185450" ] || { echo "INDEX MD5 $md5"; fail=1; }
-          grep -o "zunora-[a-z0-9-]*\.txt" index.html | sort -u > /tmp/refs.txt
-          while read -r f; do [ -f "$f" ] || { echo "MISSING $f"; fail=1; }; done < /tmp/refs.txt
-          grep -o "clips/[A-Za-z0-9._-]*" index.html | sort -u > /tmp/crefs.txt
-          while read -r c; do [ -f "$c" ] || [ -d "$c" ] || { echo "MISSING $c"; fail=1; }; done < /tmp/crefs.txt
+          [ "$md5" = "be1e26ef461344fa843d197a85444142" ] || { echo "INDEX MD5 $md5"; fail=1; }
+          size=$(wc -c < index.html | tr -d " ")
+          [ "$size" = "11609168" ] || { echo "INDEX SIZE $size"; fail=1; }
+          mp4=$(find . -name "*.mp4" | wc -l | tr -d " ")
+          [ "$mp4" = "21" ] || { echo "MP4 COUNT $mp4, expected 21"; fail=1; }
           [ "$fail" = "0" ] || { echo "VERIFY FAILED - live site unchanged"; exit 1; }
           echo "VERIFY OK - $count files"
       - uses: actions/configure-pages@v5
