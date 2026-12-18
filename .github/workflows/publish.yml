@@ -11,7 +11,7 @@ concurrency:
   group: pages
   cancel-in-progress: true
 env:
-  SRC_SHA: "b8a42feb43b93d60ea8802a5f28e44c61f575609"
+  SRC_SHA: "165d2b435ac0431bbac6890910a40f9c1602310f"
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -20,12 +20,18 @@ jobs:
       - run: |
           curl -sSL "https://github.com/zunoraenglish-coder/zunora-test/archive/$SRC_SHA.tar.gz" -o s.tgz
           mkdir s && tar -xzf s.tgz -C s --strip-components=1 && mkdir _site && cd _site
-          cp ../s/zunora-app-4.10.html index.html && cp ../s/zunora-auth.js .
+          ZIP=$(find ../s -maxdepth 1 -name 'zunora-app-4.13.html.txt*.zip')
+          [ -n "$ZIP" ] || { echo MISSING-ZIP; exit 1; }
+          [ "$(printf '%s\n' "$ZIP" | wc -l | tr -d ' ')" = 1 ] || { echo TOO-MANY-ZIPS; exit 1; }
+          [ "$(sha256sum "$ZIP" | cut -c1-64)" = aa7c2a30c8fa1c85a9ff2a5ba85ca378fa64c09ae2d7c1858fe5124a7936abc0 ] || { echo ZIP-SHA; exit 1; }
+          unzip -p "$ZIP" zunora-app-4.13.html.txt > index.html || { echo UNZIP-FAILED; exit 1; }
+          [ -s index.html ] || { echo EMPTY-INDEX; exit 1; }
+          cp ../s/zunora-auth.js .
           for v in $(grep -o '"video": "[^"]*"' index.html | cut -d'"' -f4 | sort -u); do mkdir -p $(dirname $v); cp ../s/$v $v; done
           touch .nojekyll
           [ "$(find . -type f | wc -l | tr -d ' ')" = 24 ] || { echo COUNT; exit 1; }
-          [ "$(md5sum index.html | cut -c1-32)" = be1e26ef461344fa843d197a85444142 ] || { echo MD5; exit 1; }
-          [ "$(wc -c < index.html | tr -d ' ')" = 11609168 ] || { echo SIZE; exit 1; }
+          [ "$(md5sum index.html | cut -c1-32)" = a74634e66e74e6f6e4299d02e99749cd ] || { echo MD5; exit 1; }
+          [ "$(wc -c < index.html | tr -d ' ')" = 11635859 ] || { echo SIZE; exit 1; }
           echo PINNED-OK
       - working-directory: _site
         run: |
@@ -40,8 +46,8 @@ jobs:
           python3 -c "import json;m=json.load(open('manifest.json'));assert m['display']=='standalone' and m['start_url']=='./' and m['scope']=='./'" || { echo MANIFEST; fail=1; }
           [ "$(grep -c rel=manifest index.html)" = 1 ] || { echo LINK; fail=1; }
           grep -q serviceWorker.register index.html || { echo SW; fail=1; }
-          [ "$(wc -c < index.html | tr -d ' ')" = "11609373" ] || { echo SIZE; fail=1; }
-          [ "$(find . -type f | wc -l | tr -d ' ')" = 27 ] || { echo COUNT; fail=1; }
+          [ "$(wc -c < index.html | tr -d ' ')" = "11636064" ] || { echo SIZE; fail=1; }
+          [ "$(find . -type f | wc -l | tr -d ' ')" = 27 ] || { echo COUNT; exit 1; }
           [ $fail = 0 ] || exit 1
           echo PWA-OK
       - uses: actions/configure-pages@v5
